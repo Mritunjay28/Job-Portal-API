@@ -1,0 +1,65 @@
+package com.app.Job_Portal_API.security;
+
+
+
+import com.app.Job_Portal_API.service.CustomUserDetailService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+@Component
+@Slf4j
+public class AuthTokenFilter extends OncePerRequestFilter {
+    @Autowired
+    private  JwtUtil jwtUtil;
+    @Autowired
+    private CustomUserDetailService UserDetailService; // nameing different
+
+
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
+        try{
+            String jwt = parseJwt(request); // because in postman request come in Bearer dasgbdusadcub to skip Bearer
+
+            if (jwt!=null && jwtUtil.validateJwtToken(jwt)) {
+                final String username = jwtUtil.getUserFromToken(jwt);
+                final UserDetails userDetails = UserDetailService.loadUserByUsername(username);
+                UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
+                        userDetails,
+                        null,
+                        userDetails.getAuthorities()
+                ); // naming
+                authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext()
+                        .setAuthentication(authenticationToken);
+
+            }
+        } catch (Exception e) {
+            log.error("Cannot set user Authentication : {} ",e);
+        }
+        filterChain.doFilter(request,response); // needed for next filter
+    }
+
+    private String parseJwt(HttpServletRequest request) {
+        String headerAuth = request.getHeader("Authorization");
+        if(headerAuth!=null && headerAuth.startsWith("Bearer ")){
+            return headerAuth.substring(7);
+        }
+        return null;
+    }
+
+}
+
